@@ -13,6 +13,7 @@ public:
   SocketManager() = delete;
   SocketManager(int port);
   std::string readData();
+  int fd();
   ~SocketManager() noexcept;
 };
 
