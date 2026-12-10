@@ -1,7 +1,8 @@
 #include "../header/socketManager.hpp"
-#include <iostream>
+#include <spdlog/spdlog.h>
 #include <unistd.h>
 #include <array>
+#include <cstring>
 #include <netinet/in.h>
 #include <sys/socket.h>
 
@@ -11,15 +12,21 @@ SocketManager::SocketManager(int port) {
   serverAddress.sin_family = AF_INET;
   serverAddress.sin_port = htons(port);
   serverAddress.sin_addr.s_addr = INADDR_ANY;
-  std::cout<<"[INFO] bind started..."<<std::endl;
+  spdlog::info("Binding server socket (fd {}) to 0.0.0.0:{}...", serverSocket, port);
   if (bind(serverSocket, reinterpret_cast<sockaddr *>(&serverAddress),
           sizeof(serverAddress)) < 0) {
-    std::cerr << "[ERROR] bind failed to port "<< port << " " << std::strerror(errno) << '\n';
+    int err = errno;
+    spdlog::error("Failed to bind to 0.0.0.0:{}: {}", port,
+                  std::strerror(err));
     close(serverSocket);
-    return;
+    throw std::system_error(
+      err,
+      std::generic_category(),
+      "bind to socket failed"
+    );
   }
   listen(serverSocket, 5);
-  std::cout<<"[INFO] bind success to port "<< port <<std::endl;
+  spdlog::info("Server listening on 0.0.0.0:{} (fd {})", port, serverSocket);
 }
 
 std::string SocketManager::readData()
@@ -30,7 +37,12 @@ std::string SocketManager::readData()
   return (n > 0) ? std::string(buffer.data(), n) : "";
 }
 
+int SocketManager::fd()
+{
+  return serverSocket;
+}
+
 SocketManager::~SocketManager()noexcept { 
-  std::cout << "[DEBUG] Destructor called for server manager" << std::endl;
+  spdlog::debug("SocketManager destroyed, closing server socket (fd {})", serverSocket);
   close(serverSocket); 
 }
